@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Plain console program: dotnet run (Tests), exit code 0 = passed -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net472</TargetFramework>
+    <ResolveAssemblyReferenceIgnoreTargetFrameworkAttributeVersionMismatch>true</ResolveAssemblyReferenceIgnoreTargetFrameworkAttributeVersionMismatch>
+    <AutomaticallyUseReferenceAssemblyPackages>false</AutomaticallyUseReferenceAssemblyPackages>
+    <LangVersion>14</LangVersion>
+    <PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Bin64)' == ''">
+    <GameDir>$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Steam App 244850', 'InstallLocation', null, RegistryView.Registry64, RegistryView.Registry32))</GameDir>
+    <Bin64>$(GameDir)\Bin64</Bin64>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\ClientPlugin\HologramMath.cs" />
+    <Reference Include="VRage.Math" HintPath="$(Bin64)\VRage.Math.dll" />
+    <Reference Include="VRage.Library" HintPath="$(Bin64)\VRage.Library.dll" />
+  </ItemGroup>
+</Project>
