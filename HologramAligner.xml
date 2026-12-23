@@ -23,5 +23,5 @@ Multigrid Projector has a similar function, Align Projection in the terminal. Th
     <Directory>ClientPlugin</Directory>
   </SourceDirectories>
 
-  <Commit>aee65f57c8c7faa09f992ffa8ed1c0af1aa99eb9</Commit>
+  <Commit>2ee0dce0acd030dbdd681176592fe116e7c36961</Commit>
 </PluginData>
