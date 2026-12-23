@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using HologramAligner;
+using VRage.Input;
 using VRageMath;
 
 internal static class Program
@@ -89,7 +91,36 @@ internal static class Program
         Check(Vector3I.Round(Vector3.TransformNormal(facing, Matrix.CreateFromAxisAngle(Vector3.Up, MathHelper.PiOver2))) == Vector3I.Right, "yaw direction");
         Check(Vector3I.Round(Vector3.TransformNormal(facing, Matrix.CreateFromAxisAngle(-Vector3.Right, MathHelper.PiOver2))) == Vector3I.Up, "pitch direction");
 
+        CheckSettings();
+
         Console.WriteLine($"{_checks} checks, {_failed} failed");
         return _failed == 0 ? 0 : 1;
+    }
+
+    private static void CheckSettings()
+    {
+        MyKeys Parse(params string[] lines) => Settings.ParseToggleKey(lines, text => { });
+
+        Check(Parse("# ToggleKey=J", "ToggleKey=NumPad5") == MyKeys.NumPad5, "key from file");
+        Check(Parse(" togglekey = numpad5 ") == MyKeys.NumPad5, "case and spaces");
+        Check(Parse("ToggleKey=H") == MyKeys.H, "previous default key");
+        foreach (string bad in new[] { "", "Nonsense", "72", "-1", "None", "LeftButton", "LeftShift", "Control", "H, J" })
+            Check(Parse("ToggleKey=" + bad) == Settings.DefaultToggleKey, "bad key \"" + bad + "\"");
+        Check(Parse() == Settings.DefaultToggleKey, "empty file");
+
+        string path = Path.Combine(Path.GetTempPath(), "HologramAligner-" + Guid.NewGuid() + ".cfg");
+        int messages = 0;
+        try
+        {
+            Check(Settings.LoadToggleKey(path, text => messages++) == Settings.DefaultToggleKey && File.Exists(path), "file created");
+            Check(Settings.LoadToggleKey(path, text => messages++) == Settings.DefaultToggleKey && messages == 0, "created file is valid");
+            File.WriteAllText(path, "ToggleKey=F11");
+            Check(Settings.LoadToggleKey(path, text => messages++) == MyKeys.F11 && messages == 0, "edited file");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+        Check(Settings.LoadToggleKey(Path.Combine(path, "missing", "x.cfg"), text => messages++) == Settings.DefaultToggleKey && messages == 1, "folder missing");
     }
 }

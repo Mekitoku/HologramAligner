@@ -14,6 +14,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\ClientPlugin\HologramMath.cs" />
+    <Compile Include="..\ClientPlugin\Settings.cs" />
+    <Reference Include="VRage.Input" HintPath="$(Bin64)\VRage.Input.dll" />
     <Reference Include="VRage.Math" HintPath="$(Bin64)\VRage.Math.dll" />
     <Reference Include="VRage.Library" HintPath="$(Bin64)\VRage.Library.dll" />
   </ItemGroup>

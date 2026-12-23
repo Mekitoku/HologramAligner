@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Sandbox;
 using Sandbox.Game.Entities;
@@ -8,6 +9,7 @@ using Sandbox.Game.Entities.Character;
 using Sandbox.Game.Entities.Cube;
 using Sandbox.Game.Gui;
 using Sandbox.Game.GUI;
+using Sandbox.Game.Multiplayer;
 using Sandbox.Game.SessionComponents.Clipboard;
 using Sandbox.Game.SessionComponents;
 using Sandbox.Game.World;
@@ -15,6 +17,7 @@ using Sandbox.Graphics.GUI;
 using Sandbox.ModAPI;
 using VRage;
 using VRage.Audio;
+using VRage.FileSystem;
 using VRage.Game.ModAPI;
 using VRage.Input;
 using VRage.Plugins;
@@ -30,9 +33,12 @@ namespace HologramAligner
     /// </summary>
     public class Plugin : IHandleInputPlugin
     {
-        private const MyKeys ToggleKey = MyKeys.H;
         private const double SearchRange = 100;
         private const double MaxRange = 300;
+
+        // The server drops changes from more than 15 m away. It may see the player slightly behind.
+        private const double MaxServerRange = 14;
+
         private const int FastSteps = 5;
 
         private static readonly MyStringId[] RotationControls =
@@ -48,13 +54,23 @@ namespace HologramAligner
         private readonly bool[] _controlWasEnabled = new bool[RotationControls.Length];
         private readonly List<IHitInfo> _hits = new List<IHitInfo>();
 
+        private MyKeys _toggleKey = Settings.DefaultToggleKey;
         private MyProjectorBase _projector;
         private MyHudNotification _hint;
         private bool _disabled;
 
         public void Init(object gameInstance)
         {
-            Log("Loaded");
+            try
+            {
+                _toggleKey = Settings.LoadToggleKey(
+                    Path.Combine(MyFileSystem.UserDataPath, "HologramAligner.cfg"), Log);
+                Log("Loaded, key: " + _toggleKey);
+            }
+            catch (Exception e)
+            {
+                Disable(e);
+            }
         }
 
         public void Update()
@@ -90,7 +106,7 @@ namespace HologramAligner
                 if (IsPlacing())
                     return;
 
-                if (MyInput.Static.IsNewKeyPressed(ToggleKey) && !IsModifierPressed())
+                if (MyInput.Static.IsNewKeyPressed(_toggleKey) && !IsModifierPressed())
                 {
                     Toggle();
                     return;
@@ -119,8 +135,11 @@ namespace HologramAligner
             MyProjectorBase projector = FindAimed() ?? FindClosest();
             if (projector == null)
             {
-                Notify(Text("No projector with a hologram nearby, or no access to it",
-                    "Kein Projektor mit Hologramm in der Nähe oder kein Zugriff darauf"));
+                Notify(Sync.IsServer
+                    ? Text("No projector with a hologram nearby, or no access to it",
+                        "Kein Projektor mit Hologramm in der Nähe oder kein Zugriff darauf")
+                    : Text("No projector with a hologram within reach (15 m on servers), or no access to it",
+                        "Kein Projektor mit Hologramm in Reichweite (15 m auf Servern) oder kein Zugriff darauf"));
                 return;
             }
 
@@ -132,7 +151,7 @@ namespace HologramAligner
             _hint.SetTextFormatArguments(string.Format(
                 Text("Aligning hologram: {0}\nRotation keys: rotate | Mouse wheel: move along the view (Shift: {1} blocks) | {2}: done",
                     "Hologramm ausrichten: {0}\nDrehtasten: drehen | Mausrad: in Blickrichtung schieben (Umschalt: {1} Blöcke) | {2}: fertig"),
-                projector.CustomName, FastSteps, ToggleKey));
+                projector.CustomName, FastSteps, GetKeyName()));
             MyHud.Notifications.Add(_hint);
         }
 
@@ -235,11 +254,35 @@ namespace HologramAligner
                    MySession.Static.ControlledEntity is MyCharacter character &&
                    Vector3D.DistanceSquared(character.PositionComp.GetPosition(),
                        projector.PositionComp.GetPosition()) < range * range &&
+                   (Sync.IsServer || IsInServerRange(projector.CubeGrid, character.PositionComp.GetPosition())) &&
                    ((IngameProjector)projector).IsProjecting &&
                    projector.ProjectedGrid != null && projector.ProjectedGrid.CubeBlocks.Count > 0 &&
                    projector.BlockDefinition.RotationAngleStepDeg > 0 &&
                    90 % projector.BlockDefinition.RotationAngleStepDeg == 0 &&
                    projector.HasLocalPlayerAccess();
+        }
+
+        /// <summary>
+        /// Same rule as MyReplicableRightsValidator.GetAccess, without the access through antennas.
+        /// Otherwise the hologram would move for this player only.
+        /// </summary>
+        private static bool IsInServerRange(MyCubeGrid projectorGrid, Vector3D position)
+        {
+            var group = MyCubeGridGroups.Static.Logical.GetGroup(projectorGrid);
+            if (group == null)
+                return IsCloseTo(projectorGrid, position);
+
+            foreach (var node in group.Nodes)
+            {
+                if (IsCloseTo(node.NodeData, position))
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool IsCloseTo(MyCubeGrid grid, Vector3D position)
+        {
+            return grid.PositionComp.WorldAABB.DistanceSquared(position) <= MaxServerRange * MaxServerRange;
         }
 
         private MyProjectorBase FindAimed()
@@ -298,6 +341,16 @@ namespace HologramAligner
         private static string Text(string english, string german)
         {
             return MySandboxGame.Config?.Language == MyLanguagesEnum.German ? german : english;
+        }
+
+        private string GetKeyName()
+        {
+            // The game translates the word "pipe" here, which nobody finds on a keyboard.
+            if (_toggleKey == MyKeys.OemPipe)
+                return Text("\\", "^");
+
+            string name = MyInput.Static.GetKeyName(_toggleKey);
+            return string.IsNullOrEmpty(name) ? _toggleKey.ToString() : name;
         }
 
         private static void Notify(string text)
