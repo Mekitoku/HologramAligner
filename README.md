@@ -33,6 +33,11 @@ ToggleKey=NumPad5
 
 Key names: `A` to `Z`, `D0` to `D9` for the number row, `NumPad0` to `NumPad9`, `F1` to `F24`, `OemPipe` (default), `OemQuotes`, `OemQuestion` and the other names of the `MyKeys` enum of the game. By default the game already uses every letter and most of the F keys, and such a key would do both. If the name is not valid, the plugin uses the default key and logs it.
 
+Known cases to look out for:
+
+- **You also use [Toolbar Manager](https://github.com/viktor-ferenczi/se-toolbar-manager).** It opens its block search with the same key by default, so one press would do both. Set another key in one of the two plugins.
+- **You play on native Linux with a German keyboard.** Keys are mapped by their position on a US keyboard there, so `OemPipe` is the **#** key next to Enter, not **^**.
+
 ## Compared to Multigrid Projector
 
 [Multigrid Projector](https://github.com/viktor-ferenczi/se-multigrid-projector) has an **Align Projection** button in the terminal, which also uses the block rotation keys. It captures all input, and the movement keys move the hologram. This plugin is a small alternative without the other features: it starts with a key instead of the terminal, you can keep walking around while aligning, the mouse wheel moves the hologram, and it rotates around its center.
